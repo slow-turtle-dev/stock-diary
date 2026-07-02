@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">Stock Diary icon</title>
+  <desc id="desc">Rounded teal square with a stock chart and Korean won symbol.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f766e" />
+      <stop offset="100%" stop-color="#14532d" />
+    </linearGradient>
+    <linearGradient id="card" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fffaf1" />
+      <stop offset="100%" stop-color="#f3e7d6" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="120" fill="url(#bg)" />
+  <rect x="74" y="82" width="364" height="348" rx="52" fill="url(#card)" opacity="0.97" />
+  <path d="M128 356h256" stroke="#d6c4ae" stroke-width="16" stroke-linecap="round" />
+  <path d="M144 314l64-72 56 44 104-118" fill="none" stroke="#0f766e" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="144" cy="314" r="14" fill="#0f766e" />
+  <circle cx="208" cy="242" r="14" fill="#0f766e" />
+  <circle cx="264" cy="286" r="14" fill="#0f766e" />
+  <circle cx="368" cy="168" r="14" fill="#0f766e" />
+  <path d="M166 196c18-22 33-32 52-32 28 0 44 22 44 48 0 42-27 58-52 72-23 13-36 22-36 40h104" fill="none" stroke="#14532d" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

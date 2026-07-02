@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Stock Desk</title>
+    <meta name="theme-color" content="#0f766e" />
+    <meta name="description" content="한국과 미국 주식을 저장하고 현재가, 적정주가, 목표주가를 관리하는 개인용 주식 다이어리" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icons/icon-192.png" sizes="192x192" type="image/png" />
+    <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="background"></div>
+    <main class="app-shell">
+      <section class="hero">
+        <p class="eyebrow">Personal Stock Tracker</p>
+        <h1>보유 주식을 저장하고<br />수익률을 바로 계산해보세요</h1>
+        <p class="hero-copy">
+          종목별 보유 수량과 최신 시세를 간단하게 저장하고 확인할 수 있는
+          가벼운 로컬 앱입니다.
+        </p>
+      </section>
+
+      <section class="panel summary-panel">
+        <div class="summary-head">
+          <div>
+            <p class="section-label">포트폴리오 요약</p>
+            <h2>전체 현황</h2>
+          </div>
+          <div class="backup-actions">
+            <button id="exportBackupButton" class="ghost-button" type="button">JSON 내보내기</button>
+            <button id="importBackupButton" class="ghost-button" type="button">JSON 불러오기</button>
+            <input id="importBackupInput" type="file" accept="application/json,.json" hidden />
+          </div>
+        </div>
+        <div class="summary-grid" id="summaryGrid">
+          <article class="stat-card">
+            <span>보유 종목수</span>
+            <strong id="holdingCount">0개</strong>
+          </article>
+          <article class="stat-card">
+            <span>한국 주식 평가금액</span>
+            <strong id="krTotalValue">₩0</strong>
+          </article>
+          <article class="stat-card">
+            <span>미국 주식 평가금액</span>
+            <strong id="usTotalValue">$0.00</strong>
+          </article>
+          <article class="stat-card">
+            <span>현재 환율</span>
+            <strong id="fxRate">₩0</strong>
+          </article>
+          <article class="stat-card">
+            <span>미국 주식 원화 환산</span>
+            <strong id="usTotalValueKrw">₩0</strong>
+          </article>
+          <article class="stat-card">
+            <span>합산 평가금액</span>
+            <strong id="portfolioTotalKrw">₩0</strong>
+          </article>
+        </div>
+      </section>
+
+      <section class="panel hub-panel">
+        <div class="hub-header">
+          <div>
+            <p class="section-label">워크스페이스</p>
+            <h2>관리 화면</h2>
+          </div>
+          <div class="hub-tabs" id="hubTabs">
+            <button class="hub-tab is-active" type="button" data-tab="portfolio">종목 입력</button>
+            <button class="hub-tab" type="button" data-tab="my-stocks">내 종목</button>
+            <button class="hub-tab" type="button" data-tab="valuation">적정주가 비교</button>
+          </div>
+        </div>
+
+        <section id="portfolioTab" class="hub-pane">
+          <div class="workspace">
+            <section class="panel form-panel">
+              <div>
+                <p class="section-label">종목 추가</p>
+                <h2>새 보유 종목 입력</h2>
+              </div>
+              <form id="stockForm" class="stock-form">
+                <label>
+                  종목 검색
+                  <input
+                    type="search"
+                    id="stockSearch"
+                    placeholder="종목코드 또는 종목명 검색"
+                    autocomplete="off"
+                    autocapitalize="off"
+                    autocorrect="off"
+                    spellcheck="false"
+                    required
+                  />
+                  <input type="hidden" name="name" id="stockName" required />
+                  <input type="hidden" name="symbol" id="stockSymbol" required />
+                </label>
+                <div id="selectedStock" class="selected-stock" hidden>
+                  <span class="selected-stock-label">선택된 종목</span>
+                  <strong id="selectedStockValue"></strong>
+                </div>
+                <div id="searchResults" class="search-results" hidden></div>
+                <p class="search-help" id="searchHelp">
+                  한국/미국 종목 목록을 불러오는 중입니다.
+                </p>
+                <label>
+                  거래 시장
+                  <input type="text" name="market" id="stockMarket" placeholder="예: KOSPI" readonly />
+                </label>
+                <label>
+                  통화
+                  <input type="text" name="currency" id="stockCurrency" placeholder="예: KRW" readonly />
+                </label>
+                <label>
+                  보유 수량
+                  <input
+                    type="number"
+                    name="shares"
+                    id="stockShares"
+                    min="0"
+                    step="0.0001"
+                    placeholder="0"
+                    value="0"
+                    required
+                  />
+                </label>
+                <label>
+                  현재가
+                  <input
+                    type="text"
+                    name="currentPricePreview"
+                    id="currentPricePreview"
+                    placeholder="종목 선택 시 자동 표시"
+                    readonly
+                  />
+                </label>
+                <p class="price-help" id="priceHelp">
+                  선택한 종목의 최신 시세를 불러오고, 실패하면 모의 현재가를 보여줍니다.
+                </p>
+                <button type="submit">종목 저장</button>
+              </form>
+            </section>
+
+            <section class="panel list-panel">
+              <div class="list-header">
+                <div>
+                  <p class="section-label">보유 목록</p>
+                  <h2>저장된 종목</h2>
+                </div>
+                <div class="list-actions">
+                  <button id="expandAllButton" class="ghost-button" type="button">전체 펼치기</button>
+                  <button id="collapseAllButton" class="ghost-button" type="button">전체 접기</button>
+                  <button id="resetButton" class="ghost-button" type="button">전체 삭제</button>
+                </div>
+              </div>
+              <div class="stock-list-toolbar">
+                <div class="control-group">
+                  <span class="control-group-label">조회 조건</span>
+                  <div class="stock-filters" id="stockFilters">
+                    <button class="filter-button is-active" type="button" data-filter="all">전체</button>
+                    <button class="filter-button" type="button" data-filter="domestic">국내</button>
+                    <button class="filter-button" type="button" data-filter="foreign">국외</button>
+                  </div>
+                </div>
+                <div class="broker-indicator" id="brokerIndicator">
+                  <div class="broker-button-list" id="brokerButtonList"></div>
+                  <div class="broker-editor" id="brokerEditor" hidden>
+                    <div class="broker-editor-inputs" id="brokerEditorInputs"></div>
+                    <div class="broker-editor-actions">
+                      <button
+                        id="brokerAddButton"
+                        class="broker-icon-button"
+                        type="button"
+                        aria-label="증권사 추가 입력"
+                        title="증권사 추가 입력"
+                        hidden
+                      >
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                          <path
+                            d="M12 5v14M5 12h14"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                          />
+                        </svg>
+                      </button>
+                      <button
+                        id="brokerSaveButton"
+                        class="broker-icon-button"
+                        type="button"
+                        aria-label="증권사 이름 저장"
+                        title="증권사 이름 저장"
+                        hidden
+                      >
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                          <path
+                            d="M5 12.5l4.2 4.2L19 7"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                          />
+                        </svg>
+                      </button>
+                      <button
+                        id="brokerCancelButton"
+                        class="broker-icon-button broker-icon-button-cancel"
+                        type="button"
+                        aria-label="증권사 이름 편집 취소"
+                        title="증권사 이름 편집 취소"
+                        hidden
+                      >
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                          <path
+                            d="M6 6l12 12M18 6 6 18"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                          />
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="broker-indicator-actions">
+                    <button
+                      id="brokerEditButton"
+                      class="broker-icon-button"
+                      type="button"
+                      aria-label="증권사 이름 편집"
+                      title="증권사 이름 편집"
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path
+                          d="M4 20h4l10-10-4-4L4 16v4zm12-13 3 3"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          stroke-width="1.8"
+                        />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="saved-search-wrap">
+                <input
+                  type="search"
+                  id="savedStockSearch"
+                  class="saved-search-input"
+                  placeholder="저장된 종목 검색"
+                  autocomplete="off"
+                  autocapitalize="off"
+                  autocorrect="off"
+                  spellcheck="false"
+                />
+              </div>
+              <div id="emptyState" class="empty-state">
+                아직 저장된 종목이 없습니다. 왼쪽 폼에서 첫 종목을 추가해보세요.
+              </div>
+              <div id="stockList" class="stock-list"></div>
+            </section>
+          </div>
+        </section>
+
+        <section id="myStocksTab" class="hub-pane" hidden>
+          <div class="my-stocks-header">
+            <div class="my-stocks-intro">
+              <div>
+                <p class="section-label">내 종목</p>
+                <h2>보유 종목 카드 보기</h2>
+              </div>
+              <p class="my-stocks-copy">
+                내 종목을 명함형 카드로 세로 스크롤하며 빠르게 훑어볼 수 있습니다.
+              </p>
+            </div>
+            <div class="my-stocks-toolbar">
+              <div class="my-stocks-toolbar-controls">
+                <div class="control-group">
+                  <span class="control-group-label">보기 방식</span>
+                  <div class="my-stocks-view-tabs">
+                    <button class="my-stocks-view-tab is-active" type="button" data-view="cards">카드</button>
+                    <button class="my-stocks-view-tab" type="button" data-view="grid">그리드</button>
+                  </div>
+                </div>
+                <div class="control-group">
+                  <span class="control-group-label">조회 조건</span>
+                  <div class="my-stocks-filter-tabs">
+                    <button class="my-stocks-filter-tab is-active" type="button" data-filter="all">전체</button>
+                    <button class="my-stocks-filter-tab" type="button" data-filter="domestic">국내</button>
+                    <button class="my-stocks-filter-tab" type="button" data-filter="foreign">국외</button>
+                  </div>
+                </div>
+                <div class="control-group">
+                  <span class="control-group-label">증권사</span>
+                  <div class="broker-button-list" id="myStocksBrokerTabs"></div>
+                </div>
+                <div class="control-group">
+                  <span class="control-group-label">보유 금액</span>
+                  <div class="my-stocks-sort-tabs">
+                    <button class="my-stocks-sort-tab is-active" type="button" data-sort="value_desc">큰 순</button>
+                    <button class="my-stocks-sort-tab" type="button" data-sort="value_asc">작은 순</button>
+                  </div>
+                </div>
+                <div class="control-group">
+                  <span class="control-group-label">카드 배치</span>
+                  <div class="my-stocks-layout-tabs">
+                    <button class="my-stocks-layout-tab" type="button" data-cols="2">2열</button>
+                    <button class="my-stocks-layout-tab is-active" type="button" data-cols="3">3열</button>
+                    <button class="my-stocks-layout-tab" type="button" data-cols="4">4열</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div id="myStocksEmpty" class="empty-state">
+            아직 저장된 종목이 없습니다. 종목 입력 탭에서 먼저 추가해보세요.
+          </div>
+          <div id="myStocksRail" class="my-stocks-rail"></div>
+          <div id="myStocksGrid" class="my-stocks-table-wrap" hidden></div>
+        </section>
+
+        <section id="valuationTab" class="hub-pane" hidden>
+          <div class="valuation-overview-header">
+            <div>
+              <p class="section-label">적정주가 비교</p>
+              <h2>현재가와 차이 한눈에 보기</h2>
+            </div>
+            <p class="valuation-overview-copy">
+              적정주가가 입력된 종목만 모아 현재가와의 차이, 괴리율을 빠르게 확인합니다.
+            </p>
+          </div>
+          <div class="valuation-overview-stats">
+            <article class="stat-card">
+              <span>비교 가능 종목</span>
+              <strong id="valuationCount">0개</strong>
+            </article>
+            <article class="stat-card">
+              <span>적정주가 상회</span>
+              <strong id="valuationAboveCount">0개</strong>
+            </article>
+            <article class="stat-card">
+              <span>적정주가 하회</span>
+              <strong id="valuationBelowCount">0개</strong>
+            </article>
+          </div>
+          <div class="valuation-sort-wrap">
+            <div class="valuation-toolbar">
+              <div class="control-group">
+                <span class="control-group-label">보기 방식</span>
+                <div class="valuation-view-tabs">
+                  <button class="valuation-view-tab is-active" type="button" data-view="cards">카드</button>
+                  <button class="valuation-view-tab" type="button" data-view="grid">그리드</button>
+                </div>
+              </div>
+              <div class="control-group">
+                <span class="control-group-label">차이값 정렬</span>
+                <div class="valuation-sort-buttons">
+                  <button class="valuation-sort-button is-active" type="button" data-sort="difference_desc">
+                    큰 순
+                  </button>
+                  <button class="valuation-sort-button" type="button" data-sort="difference_asc">
+                    작은 순
+                  </button>
+                </div>
+              </div>
+              <button id="valuationRefreshButton" class="valuation-refresh-button" type="button">
+                현재가 새로고침
+              </button>
+            </div>
+          </div>
+          <div id="valuationOverviewEmpty" class="empty-state">
+            적정주가가 입력된 종목이 아직 없습니다.
+          </div>
+          <div id="valuationOverviewList" class="valuation-overview-list"></div>
+          <div id="valuationOverviewGrid" class="valuation-overview-table-wrap" hidden></div>
+        </section>
+      </section>
+    </main>
+
+    <dialog id="duplicateDialog" class="duplicate-dialog">
+      <form method="dialog" class="duplicate-dialog-card">
+        <p class="section-label">중복 종목 감지</p>
+        <h3>이미 저장된 종목입니다</h3>
+        <p id="duplicateDialogMessage" class="duplicate-dialog-copy">
+          같은 종목이 이미 저장되어 있습니다. 어떻게 처리할지 선택해주세요.
+        </p>
+        <div class="duplicate-dialog-actions">
+          <button type="button" id="duplicateMergeButton" class="dialog-primary-button">
+            합치기
+          </button>
+          <button type="button" id="duplicateReplaceButton" class="dialog-secondary-button">
+            기존 값 수정
+          </button>
+          <button type="button" id="duplicateCancelButton" class="ghost-button">
+            취소
+          </button>
+        </div>
+      </form>
+    </dialog>
+
+    <div id="toast" class="toast" hidden></div>
+
+    <template id="stockCardTemplate">
+      <article class="stock-card">
+        <div class="stock-top">
+          <div>
+            <h3 class="stock-name"></h3>
+            <p class="stock-symbol"></p>
+            <div class="compact-summary">
+              <span class="compact-item compact-shares"></span>
+              <span class="compact-item compact-current"></span>
+              <span class="compact-item compact-value"></span>
+              <span class="compact-item compact-fair"></span>
+              <span class="compact-item compact-target"></span>
+              <span class="compact-item compact-buy-plan"></span>
+              <span class="compact-item compact-sell-plan"></span>
+            </div>
+          </div>
+          <div class="card-actions">
+            <button class="collapse-button" type="button">펼치기</button>
+            <button class="detail-button" type="button">상세보기</button>
+            <button class="delete-button" type="button">삭제</button>
+          </div>
+        </div>
+        <section class="expanded-content">
+        <div class="metrics-grid">
+          <div class="shares-metric">
+            <div>
+              <span>보유 수량</span>
+              <strong class="metric-shares"></strong>
+            </div>
+            <label class="metric-inline-input">
+              <input
+                type="number"
+                name="shares"
+                class="input-shares"
+                min="0"
+                step="0.0001"
+                placeholder="새 보유수량"
+              />
+            </label>
+          </div>
+          <div>
+            <span>현재가</span>
+            <strong class="metric-current"></strong>
+          </div>
+          <div>
+            <span>평가금액</span>
+            <strong class="metric-value"></strong>
+          </div>
+        </div>
+        <div class="card-footer">
+          <p class="metric-return"></p>
+        </div>
+        <form class="valuation-form">
+          <section class="valuation-panel">
+            <div class="valuation-header">
+              <span>적정주가</span>
+              <span class="valuation-header-input">입력할 적정주가</span>
+            </div>
+            <div class="valuation-grid">
+              <div class="valuation-cell">
+                <strong class="metric-previous-fair"></strong>
+              </div>
+              <label class="valuation-cell valuation-input">
+                <input
+                  type="number"
+                  name="fairPrice"
+                  class="input-fair-price"
+                  min="0"
+                  step="0.01"
+                  placeholder="새 적정주가"
+                />
+              </label>
+            </div>
+          </section>
+          <section class="valuation-panel">
+            <div class="valuation-header">
+              <span>목표주가</span>
+              <span class="valuation-header-input">입력할 목표주가</span>
+            </div>
+            <div class="valuation-grid">
+              <div class="valuation-cell">
+                <strong class="metric-previous-target"></strong>
+              </div>
+              <label class="valuation-cell valuation-input">
+                <input
+                  type="number"
+                  name="targetPrice"
+                  class="input-target-price"
+                  min="0"
+                  step="0.01"
+                  placeholder="새 목표주가"
+                />
+              </label>
+            </div>
+          </section>
+          <section class="valuation-panel">
+            <div class="valuation-header">
+              <span>매수 예정 주수</span>
+              <span class="valuation-header-input">입력할 매수 주수</span>
+            </div>
+            <div class="valuation-grid">
+              <div class="valuation-cell">
+                <strong class="metric-previous-buy-plan"></strong>
+              </div>
+              <label class="valuation-cell valuation-input">
+                <input
+                  type="number"
+                  name="buyPlanShares"
+                  class="input-buy-plan-price"
+                  min="0"
+                  step="0.0001"
+                  placeholder="새 매수 주수"
+                />
+              </label>
+            </div>
+          </section>
+          <section class="valuation-panel">
+            <div class="valuation-header">
+              <span>매도 예정 주수</span>
+              <span class="valuation-header-input">입력할 매도 주수</span>
+            </div>
+            <div class="valuation-grid">
+              <div class="valuation-cell">
+                <strong class="metric-previous-sell-plan"></strong>
+              </div>
+              <label class="valuation-cell valuation-input">
+                <input
+                  type="number"
+                  name="sellPlanShares"
+                  class="input-sell-plan-price"
+                  min="0"
+                  step="0.0001"
+                  placeholder="새 매도 주수"
+                />
+              </label>
+            </div>
+          </section>
+          <div class="valuation-actions">
+            <div class="valuation-action-buttons">
+              <button class="save-valuation-button" type="submit">수량/적정/목표/매수/매도 저장</button>
+              <button class="apply-plan-button" type="button">매수/매도 예정 주수 적용</button>
+            </div>
+            <p class="valuation-status" hidden>저장됨</p>
+          </div>
+        </form>
+        <section class="detail-panel" hidden>
+          <div class="detail-header">
+            <h4>추이 그래프</h4>
+            <p>현재가, 적정주가, 목표주가 변동 추이</p>
+          </div>
+          <div class="period-tabs">
+            <button class="period-button" type="button" data-period="week">주</button>
+            <button class="period-button" type="button" data-period="month">월</button>
+            <button class="period-button" type="button" data-period="year">년</button>
+          </div>
+          <div class="chart-legend">
+            <span class="legend-item legend-current">현재가</span>
+            <span class="legend-item legend-fair">적정주가</span>
+            <span class="legend-item legend-target">목표주가</span>
+          </div>
+          <div class="chart-wrapper">
+            <svg class="detail-chart" viewBox="0 0 760 260" preserveAspectRatio="none"></svg>
+            <div class="chart-empty" hidden>아직 추이 데이터가 충분하지 않습니다.</div>
+          </div>
+        </section>
+        </section>
+      </article>
+    </template>
+
+    <script src="./app.js"></script>
+  </body>
+</html>
