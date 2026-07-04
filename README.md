@@ -16,7 +16,7 @@
 로컬 서버 방식으로 실행할 수 있습니다.
 
 ```bash
-cd "/Users/sanggyu/Desktop/git_workspace_me/StockDiary"
+cd "/Users/sgmacair/dev/StockDiary"
 npm run dev
 ```
 
